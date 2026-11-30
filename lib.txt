@@ -1,68 +1,58 @@
---// SXM UI Library (Custom Design)
---// Created for Roblox (Luau)
+--// SXM UI Library V3 (Expanding Tabs, Waves, Notifications)
+--// Fully Customizable
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
-local Mouse = Player:GetMouse()
 
 -- Create GUI
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "SXM_OFC_UI"
+ScreenGui.Name = "SXM_OFC_UI_V3"
 ScreenGui.ResetOnSpawn = false
 
--- Handle executor vs normal studio execution
 if gethui then
     ScreenGui.Parent = gethui()
-elseif CoreGui and not game:GetService("RunService"):IsStudio() then
+elseif CoreGui and not RunService:IsStudio() then
     pcall(function() ScreenGui.Parent = CoreGui end)
 else
     ScreenGui.Parent = Player:WaitForChild("PlayerGui")
 end
 
--- Utility functions
+-- Utility Functions
 local function Create(className, props, children)
     local inst = Instance.new(className)
     for k, v in pairs(props) do
-        if k == "Parent" then
-            inst.Parent = v
-        else
-            inst[k] = v
-        end
+        if k == "Parent" then inst.Parent = v else inst[k] = v end
     end
-    if children then
-        for _, child in ipairs(children) do
-            child.Parent = inst
-        end
-    end
+    if children then for _, child in ipairs(children) do child.Parent = inst end end
     return inst
 end
 
 local function Tween(inst, time, goals, style, direction)
-    local ti = TweenService:Create(inst, TweenInfo.new(time or 0.25, style or Enum.EasingStyle.Quart, direction or Enum.EasingDirection.Out), goals)
+    local ti = TweenService:Create(inst, TweenInfo.new(time or 0.3, style or Enum.EasingStyle.Quart, direction or Enum.EasingDirection.Out), goals)
     ti:Play()
     return ti
 end
 
--- Theme Colors
+-- Theme Colors (Customize these to change the entire UI look)
 local Colors = {
-    Background = Color3.fromRGB(18, 18, 20),
-    Primary = Color3.fromRGB(30, 30, 33),
-    Secondary = Color3.fromRGB(42, 42, 46),
-    Accent = Color3.fromRGB(220, 30, 30),
+    Background = Color3.fromRGB(15, 15, 17),
+    Primary = Color3.fromRGB(25, 25, 28),
+    Secondary = Color3.fromRGB(40, 40, 45),
+    Accent = Color3.fromRGB(220, 30, 30), -- Red accent
     Text = Color3.fromRGB(255, 255, 255),
-    TextDim = Color3.fromRGB(160, 160, 160),
+    TextDim = Color3.fromRGB(150, 150, 160),
 }
 
 -- Main Window
 local MainFrame = Create("Frame", {
     Parent = ScreenGui,
-    Name = "MainFrame",
-    Size = UDim2.new(0, 320, 0, 540),
-    Position = UDim2.new(0.5, -160, 0.5, -270),
+    Size = UDim2.new(0, 360, 0, 540),
+    Position = UDim2.new(0.5, -180, 0.5, -270),
     BackgroundColor3 = Colors.Background,
     BorderSizePixel = 0,
     ClipsDescendants = true,
@@ -73,32 +63,25 @@ local MainFrame = Create("Frame", {
 
 -- Draggable Logic
 local dragging, dragInput, dragStart, startPos
-local function MakeDraggable(frame)
-    frame.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = frame.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                end
-            end)
-        end
-    end)
-    frame.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if input == dragInput and dragging then
-            local delta = input.Position - dragStart
-            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
-end
-MakeDraggable(MainFrame)
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+MainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
 
 -- Header
 local TitleContainer = Create("Frame", {
@@ -110,69 +93,149 @@ Create("TextLabel", {
     Parent = TitleContainer,
     Text = "SXM OFC",
     Font = Enum.Font.GothamBold,
-    TextSize = 22,
+    TextSize = 24,
     TextColor3 = Colors.Text,
     Size = UDim2.new(1, 0, 0, 40),
     BackgroundTransparency = 1,
 })
-local RedLine = Create("Frame", {
+Create("Frame", {
     Parent = TitleContainer,
     Size = UDim2.new(0.3, 0, 0, 2),
-    Position = UDim2.new(0.35, 0, 0, 40),
+    Position = UDim2.new(0.35, 0, 0, 42),
     BackgroundColor3 = Colors.Accent,
 })
 
 -- Content Area
 local ContentFrame = Create("Frame", {
     Parent = MainFrame,
-    Name = "ContentFrame",
     Size = UDim2.new(1, -20, 1, -140),
     Position = UDim2.new(0, 10, 0, 60),
     BackgroundTransparency = 1,
     ClipsDescendants = true,
 })
-Create("UIListLayout", {
-    Parent = ContentFrame,
-    Padding = UDim.new(0, 10),
-    SortOrder = Enum.SortOrder.LayoutOrder,
-})
+Create("UIListLayout", { Parent = ContentFrame, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
 
--- Tab Container (Bottom Bar)
+-- Bottom Tab Bar
 local TabBar = Create("Frame", {
     Parent = MainFrame,
     Size = UDim2.new(1, -20, 0, 50),
     Position = UDim2.new(0, 10, 1, -60),
-    BackgroundColor3 = Colors.Primary,
-    BorderSizePixel = 0,
+    BackgroundTransparency = 1,
 })
-Create("UICorner", { Parent = TabBar, CornerRadius = UDim.new(0, 8) })
 Create("UIListLayout", {
     Parent = TabBar,
     FillDirection = Enum.FillDirection.Horizontal,
     HorizontalAlignment = Enum.HorizontalAlignment.Center,
     VerticalAlignment = Enum.VerticalAlignment.Center,
-    Padding = UDim.new(0, 20),
+    Padding = UDim.new(0, 10),
     SortOrder = Enum.SortOrder.LayoutOrder,
 })
 
--- API implementation
+-- Notification System
+local NotifHolder = Create("Frame", {
+    Parent = ScreenGui,
+    Size = UDim2.new(0, 220, 1, -40),
+    Position = UDim2.new(1, -230, 0, 20),
+    BackgroundTransparency = 1,
+})
+Create("UIListLayout", { Parent = NotifHolder, VerticalAlignment = Enum.VerticalAlignment.Top, Padding = UDim.new(0, 10) })
+
 local Library = {}
 local Tabs = {}
 
+-- Notification Function
+function Library:Notify(title, text, duration, customColor)
+    local Notif = Create("Frame", {
+        Parent = NotifHolder,
+        Size = UDim2.new(1, 0, 0, 60),
+        BackgroundColor3 = Colors.Primary,
+        BorderSizePixel = 0,
+        Position = UDim2.new(1, 50, 0, 0),
+    })
+    Create("UICorner", { Parent = Notif, CornerRadius = UDim.new(0, 6) })
+    
+    -- Left Accent Line
+    Create("Frame", {
+        Parent = Notif,
+        Size = UDim2.new(0, 4, 1, 0),
+        BackgroundColor3 = customColor or Colors.Accent,
+    })
+    
+    Create("TextLabel", {
+        Parent = Notif,
+        Text = title or "Notification",
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextColor3 = Colors.Text,
+        Size = UDim2.new(1, -10, 0, 20),
+        Position = UDim2.new(0, 10, 0, 8),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+    })
+    
+    Create("TextLabel", {
+        Parent = Notif,
+        Text = text or "",
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = Colors.TextDim,
+        Size = UDim2.new(1, -10, 0, 15),
+        Position = UDim2.new(0, 10, 0, 28),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+    })
+
+    Tween(Notif, 0.4, {Position = UDim2.new(0, 0, 0, 0)})
+    
+    task.delay(duration or 3, function()
+        Tween(Notif, 0.4, {Position = UDim2.new(1, 50, 0, 0)})
+        task.wait(0.4)
+        Notif:Destroy()
+    end)
+end
+
+-- Wave Animation Helper
+local function AddWave(button, color)
+    local wave = Create("Frame", {
+        Parent = button,
+        Size = UDim2.new(0, 0, 0, 0),
+        Position = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = color or Colors.Accent,
+        BackgroundTransparency = 0.5,
+        ClipsDescendants = true,
+        ZIndex = 2
+    })
+    Create("UICorner", { Parent = wave, CornerRadius = UDim.new(1, 0) })
+    
+    local mouse = UserInputService:GetMouseLocation()
+    local absPos = button.AbsolutePosition
+    local relX = mouse.X - absPos.X
+    local relY = mouse.Y - absPos.Y
+    
+    wave.Position = UDim2.new(0, relX, 0, relY)
+    
+    Tween(wave, 0.6, {Size = UDim2.new(0, 200, 0, 200), Position = UDim2.new(0, relX - 100, 0, relY - 100), BackgroundTransparency = 1})
+    task.delay(0.6, function() wave:Destroy() end)
+end
+
+-- Tab Creation
 function Library:CreateTab(name, iconId)
     local TabButton = Create("TextButton", {
         Parent = TabBar,
         Size = UDim2.new(0, 40, 0, 40),
-        BackgroundTransparency = 1,
+        BackgroundColor3 = Colors.Primary,
         Text = "",
+        AutoButtonColor = false,
+        ClipsDescendants = true
     })
+    Create("UICorner", { Parent = TabButton, CornerRadius = UDim.new(1, 0) })
     
     local Icon = Create("ImageLabel", {
         Parent = TabButton,
         Size = UDim2.new(0, 24, 0, 24),
-        Position = UDim2.new(0.5, -12, 0.5, -12),
+        Position = UDim2.new(0, 8, 0.5, -12),
         BackgroundTransparency = 1,
-        Image = iconId or "rbxassetid://6031094667", -- Default icon
+        Image = iconId,
         ImageColor3 = Colors.TextDim,
     })
 
@@ -181,45 +244,50 @@ function Library:CreateTab(name, iconId)
         Size = UDim2.new(1, 0, 1, 0),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        ScrollBarThickness = 3,
+        ScrollBarThickness = 2,
         ScrollBarImageColor3 = Colors.Accent,
         Visible = false,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y
     })
-    Create("UIListLayout", { Parent = Page, Padding = UDim.new(0, 10) })
+    Create("UIListLayout", { Parent = Page, Padding = UDim.new(0, 8) })
 
-    Tabs[name] = { Button = TabButton, Icon = Icon, Page = Page }
+    Tabs[name] = { Button = TabButton, Icon = Icon, Page = Page, IsActive = false }
 
     TabButton.MouseButton1Click:Connect(function()
         for tabName, tabData in pairs(Tabs) do
-            -- Fade out unselected
             if tabName ~= name then
-                Tween(tabData.Icon, 0.2, { ImageColor3 = Colors.TextDim })
-                if tabData.Page.Visible then
-                    tabData.Page.Visible = false
-                end
+                Tween(tabData.Button, 0.3, {Size = UDim2.new(0, 40, 0, 40), BackgroundColor3 = Colors.Primary})
+                Tween(tabData.Icon, 0.3, {Position = UDim2.new(0, 8, 0.5, -12), ImageColor3 = Colors.TextDim})
+                Create("UICorner", { Parent = tabData.Button, CornerRadius = UDim.new(1, 0) })
+                tabData.Page.Visible = false
+                tabData.IsActive = false
             end
         end
         
-        -- Fade in selected
-        Tween(Icon, 0.2, { ImageColor3 = Colors.Accent })
-        Page.Visible = true
+        local thisTab = Tabs[name]
+        Tween(thisTab.Button, 0.3, {Size = UDim2.new(0, 100, 0, 40), BackgroundColor3 = Colors.Secondary})
+        Create("UICorner", { Parent = thisTab.Button, CornerRadius = UDim.new(0, 8) })
+        Tween(thisTab.Icon, 0.3, {Position = UDim2.new(0, 10, 0.5, -12), ImageColor3 = Colors.Accent})
         
-        -- Slide Animation for Page
-        Page.Position = UDim2.new(0, 15, 0, 0)
-        Tween(Page, 0.3, { Position = UDim2.new(0, 0, 0, 0) })
+        thisTab.Page.Visible = true
+        thisTab.IsActive = true
+        
+        thisTab.Page.Position = UDim2.new(0, 15, 0, 0)
+        Tween(thisTab.Page, 0.3, { Position = UDim2.new(0, 0, 0, 0) })
     end)
 
     return Page
 end
 
+-- Create Button
 function Library:CreateButton(parent, text, desc, callback)
     local Container = Create("Frame", {
         Parent = parent,
-        Size = UDim2.new(1, -10, 0, 50),
+        Size = UDim2.new(1, -8, 0, 50),
         BackgroundColor3 = Colors.Primary,
         BorderSizePixel = 0,
+        ClipsDescendants = true
     })
     Create("UICorner", { Parent = Container, CornerRadius = UDim.new(0, 6) })
     
@@ -233,6 +301,7 @@ function Library:CreateButton(parent, text, desc, callback)
         Position = UDim2.new(0, 10, 0, 8),
         TextXAlignment = Enum.TextXAlignment.Left,
         BackgroundTransparency = 1,
+        ZIndex = 3
     })
     
     if desc then
@@ -246,6 +315,7 @@ function Library:CreateButton(parent, text, desc, callback)
             Position = UDim2.new(0, 10, 0, 26),
             TextXAlignment = Enum.TextXAlignment.Left,
             BackgroundTransparency = 1,
+            ZIndex = 3
         })
     end
 
@@ -253,25 +323,25 @@ function Library:CreateButton(parent, text, desc, callback)
         Parent = Container,
         Size = UDim2.new(1, 0, 1, 0),
         BackgroundTransparency = 1,
-        Text = ""
+        Text = "",
+        ZIndex = 4
     })
     
-    Btn.MouseEnter:Connect(function() Tween(Container, 0.2, {BackgroundColor3 = Colors.Secondary}) end)
-    Btn.MouseLeave:Connect(function() Tween(Container, 0.2, {BackgroundColor3 = Colors.Primary}) end)
-    
     Btn.MouseButton1Click:Connect(function()
+        AddWave(Container, Colors.Accent)
         if callback then callback() end
     end)
-    
     return Btn
 end
 
+-- Create Toggle
 function Library:CreateToggle(parent, text, desc, default, callback)
     local Container = Create("Frame", {
         Parent = parent,
-        Size = UDim2.new(1, -10, 0, 50),
+        Size = UDim2.new(1, -8, 0, 50),
         BackgroundColor3 = Colors.Primary,
         BorderSizePixel = 0,
+        ClipsDescendants = true
     })
     Create("UICorner", { Parent = Container, CornerRadius = UDim.new(0, 6) })
     
@@ -285,6 +355,7 @@ function Library:CreateToggle(parent, text, desc, default, callback)
         Position = UDim2.new(0, 10, 0, 8),
         TextXAlignment = Enum.TextXAlignment.Left,
         BackgroundTransparency = 1,
+        ZIndex = 3
     })
     
     if desc then
@@ -298,6 +369,7 @@ function Library:CreateToggle(parent, text, desc, default, callback)
             Position = UDim2.new(0, 10, 0, 26),
             TextXAlignment = Enum.TextXAlignment.Left,
             BackgroundTransparency = 1,
+            ZIndex = 3
         })
     end
 
@@ -307,7 +379,8 @@ function Library:CreateToggle(parent, text, desc, default, callback)
         Position = UDim2.new(1, -34, 0.5, -12),
         BackgroundColor3 = Colors.Secondary,
         Text = "",
-        AutoButtonColor = false
+        AutoButtonColor = false,
+        ZIndex = 4
     })
     Create("UICorner", { Parent = ToggleBtn, CornerRadius = UDim.new(0, 4) })
     
@@ -316,7 +389,7 @@ function Library:CreateToggle(parent, text, desc, default, callback)
         Size = UDim2.new(1, -8, 1, -8),
         Position = UDim2.new(0, 4, 0, 4),
         BackgroundTransparency = 1,
-        Image = "rbxassetid://3926305904", -- Checkmark icon
+        Image = "rbxassetid://3926305904",
         ImageRectOffset = Vector2.new(964, 324),
         ImageRectSize = Vector2.new(36, 36),
         ImageColor3 = Colors.Text,
@@ -324,7 +397,6 @@ function Library:CreateToggle(parent, text, desc, default, callback)
     })
 
     local state = default or false
-    
     local function update()
         Tween(ToggleBtn, 0.2, {BackgroundColor3 = state and Colors.Accent or Colors.Secondary})
         Check.Visible = state
@@ -333,16 +405,101 @@ function Library:CreateToggle(parent, text, desc, default, callback)
 
     ToggleBtn.MouseButton1Click:Connect(function()
         state = not state
+        AddWave(Container, state and Colors.Accent or Colors.Secondary)
         update()
     end)
-    
     return {Set = function(val) state = val; update() end}
 end
 
+-- Create Dropdown (Smaller)
 function Library:CreateDropdown(parent, text, options, default, callback)
     local Container = Create("Frame", {
         Parent = parent,
-        Size = UDim2.new(1, -10, 0, 50),
+        Size = UDim2.new(1, -8, 0, 40),
+        BackgroundColor3 = Colors.Primary,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
+    })
+    Create("UICorner", { Parent = Container, CornerRadius = UDim.new(0, 6) })
+    
+    Create("TextLabel", {
+        Parent = Container,
+        Text = text,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 13,
+        TextColor3 = Colors.Text,
+        Size = UDim2.new(1, -100, 1, 0),
+        Position = UDim2.new(0, 10, 0, 0),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        ZIndex = 3
+    })
+
+    local DropBtn = Create("TextButton", {
+        Parent = Container,
+        Size = UDim2.new(0, 70, 0, 24),
+        Position = UDim2.new(1, -80, 0.5, -12),
+        BackgroundColor3 = Colors.Background,
+        Text = default or options[1] or "Select",
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = Colors.Text,
+        AutoButtonColor = false,
+        ZIndex = 4
+    })
+    Create("UICorner", { Parent = DropBtn, CornerRadius = UDim.new(0, 4) })
+    
+    local List = Create("Frame", {
+        Parent = Container,
+        Size = UDim2.new(1, 0, 0, #options * 26),
+        Position = UDim2.new(0, 0, 0, 40),
+        BackgroundTransparency = 1,
+        ZIndex = 3
+    })
+    Create("UIListLayout", { Parent = List, Padding = UDim.new(0, 2) })
+
+    local isOpen = false
+    DropBtn.MouseButton1Click:Connect(function()
+        isOpen = not isOpen
+        local targetSize = isOpen and UDim2.new(1, -8, 0, 40 + (#options * 28)) or UDim2.new(1, -8, 0, 40)
+        Tween(Container, 0.3, {Size = targetSize})
+        
+        if isOpen then
+            for _, opt in ipairs(options) do
+                local OptBtn = Create("TextButton", {
+                    Parent = List,
+                    Size = UDim2.new(1, -10, 0, 24),
+                    Position = UDim2.new(0, 5, 0, 0),
+                    BackgroundColor3 = Colors.Secondary,
+                    Text = opt,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 12,
+                    TextColor3 = Colors.Text,
+                    AutoButtonColor = false,
+                    ZIndex = 4
+                })
+                Create("UICorner", { Parent = OptBtn, CornerRadius = UDim.new(0, 4) })
+                
+                OptBtn.MouseButton1Click:Connect(function()
+                    DropBtn.Text = opt
+                    if callback then callback(opt) end
+                    isOpen = false
+                    Tween(Container, 0.3, {Size = UDim2.new(1, -8, 0, 40)})
+                end)
+            end
+        else
+            for _, child in ipairs(List:GetChildren()) do
+                if child:IsA("TextButton") then child:Destroy() end
+            end
+        end
+    end)
+end
+
+-- Create Keybind
+function Library:CreateKeybind(parent, text, desc, defaultKey, callback)
+    local Container = Create("Frame", {
+        Parent = parent,
+        Size = UDim2.new(1, -8, 0, 50),
         BackgroundColor3 = Colors.Primary,
         BorderSizePixel = 0,
         ClipsDescendants = true
@@ -356,92 +513,10 @@ function Library:CreateDropdown(parent, text, options, default, callback)
         TextSize = 14,
         TextColor3 = Colors.Text,
         Size = UDim2.new(1, -100, 0, 20),
-        Position = UDim2.new(0, 10, 0, 15),
-        TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1,
-    })
-
-    local DropBtn = Create("TextButton", {
-        Parent = Container,
-        Size = UDim2.new(0, 80, 0, 26),
-        Position = UDim2.new(1, -90, 0.5, -13),
-        BackgroundColor3 = Colors.Background,
-        Text = default or options[1] or "Select",
-        Font = Enum.Font.Gotham,
-        TextSize = 12,
-        TextColor3 = Colors.Text,
-        AutoButtonColor = false
-    })
-    Create("UICorner", { Parent = DropBtn, CornerRadius = UDim.new(0, 4) })
-    
-    local List = Create("Frame", {
-        Parent = Container,
-        Size = UDim2.new(1, 0, 0, #options * 30),
-        Position = UDim2.new(0, 0, 0, 50),
-        BackgroundTransparency = 1,
-    })
-    Create("UIListLayout", { Parent = List, Padding = UDim.new(0, 2) })
-
-    local isOpen = false
-    local selectedOption = default or options[1]
-
-    DropBtn.MouseButton1Click:Connect(function()
-        isOpen = not isOpen
-        local targetSize = isOpen and UDim2.new(1, -10, 0, 50 + (#options * 30) + 10) or UDim2.new(1, -10, 0, 50)
-        Tween(Container, 0.3, {Size = targetSize})
-        
-        if isOpen then
-            for _, opt in ipairs(options) do
-                if opt ~= selectedOption then
-                    local OptBtn = Create("TextButton", {
-                        Parent = List,
-                        Size = UDim2.new(1, -10, 0, 28),
-                        Position = UDim2.new(0, 5, 0, 0),
-                        BackgroundColor3 = Colors.Secondary,
-                        Text = opt,
-                        Font = Enum.Font.Gotham,
-                        TextSize = 12,
-                        TextColor3 = Colors.Text,
-                        AutoButtonColor = false
-                    })
-                    Create("UICorner", { Parent = OptBtn, CornerRadius = UDim.new(0, 4) })
-                    
-                    OptBtn.MouseButton1Click:Connect(function()
-                        selectedOption = opt
-                        DropBtn.Text = opt
-                        if callback then callback(opt) end
-                        isOpen = false
-                        Tween(Container, 0.3, {Size = UDim2.new(1, -10, 0, 50)})
-                    end)
-                end
-            end
-        else
-            for _, child in ipairs(List:GetChildren()) do
-                if child:IsA("TextButton") then child:Destroy() end
-            end
-        end
-    end)
-end
-
-function Library:CreateKeybind(parent, text, desc, defaultKey, callback)
-    local Container = Create("Frame", {
-        Parent = parent,
-        Size = UDim2.new(1, -10, 0, 50),
-        BackgroundColor3 = Colors.Primary,
-        BorderSizePixel = 0,
-    })
-    Create("UICorner", { Parent = Container, CornerRadius = UDim.new(0, 6) })
-    
-    Create("TextLabel", {
-        Parent = Container,
-        Text = text,
-        Font = Enum.Font.GothamMedium,
-        TextSize = 14,
-        TextColor3 = Colors.Text,
-        Size = UDim2.new(1, -100, 0, 20),
         Position = UDim2.new(0, 10, 0, 8),
         TextXAlignment = Enum.TextXAlignment.Left,
         BackgroundTransparency = 1,
+        ZIndex = 3
     })
     
     if desc then
@@ -455,19 +530,21 @@ function Library:CreateKeybind(parent, text, desc, defaultKey, callback)
             Position = UDim2.new(0, 10, 0, 26),
             TextXAlignment = Enum.TextXAlignment.Left,
             BackgroundTransparency = 1,
+            ZIndex = 3
         })
     end
 
     local KeyBtn = Create("TextButton", {
         Parent = Container,
-        Size = UDim2.new(0, 70, 0, 26),
-        Position = UDim2.new(1, -80, 0.5, -13),
+        Size = UDim2.new(0, 70, 0, 24),
+        Position = UDim2.new(1, -80, 0.5, -12),
         BackgroundColor3 = Colors.Background,
         Text = defaultKey and defaultKey.Name or "None",
         Font = Enum.Font.Gotham,
         TextSize = 12,
         TextColor3 = Colors.Text,
-        AutoButtonColor = false
+        AutoButtonColor = false,
+        ZIndex = 4
     })
     Create("UICorner", { Parent = KeyBtn, CornerRadius = UDim.new(0, 4) })
     
@@ -493,62 +570,4 @@ function Library:CreateKeybind(parent, text, desc, defaultKey, callback)
     end)
 end
 
--- Build the UI (Example matching the image)
-local MainTab = Library:CreateTab("Aim", "rbxassetid://6031094667")
-local VisualTab = Library:CreateTab("Visual", "rbxassetid://6031075937")
-local SettingsTab = Library:CreateTab("Settings", "rbxassetid://6031280882")
-
--- Aim Tab
-Library:CreateButton(MainTab, "Refresh ESP", nil, function() print("ESP Refreshed") end)
-Library:CreateToggle(MainTab, "Aim Kill", "Kill Enemies Instant", false, function(state) end)
-Library:CreateDropdown(MainTab, "Mode", {"Normal", "Silent", "Legit"}, "Normal", function(selected) end)
-Library:CreateToggle(MainTab, "Crasher", "Players Game Crasher", false, function(state) end)
-
--- Custom colored text button for "Fly Up Key"
-local FlyKeyFrame = Create("Frame", {
-    Parent = MainTab,
-    Size = UDim2.new(1, -10, 0, 50),
-    BackgroundColor3 = Colors.Primary,
-})
-Create("UICorner", { Parent = FlyKeyFrame, CornerRadius = UDim.new(0, 6) })
-Create("TextLabel", {
-    Parent = FlyKeyFrame,
-    Text = "Fly Up Key",
-    Font = Enum.Font.GothamMedium,
-    TextSize = 14,
-    TextColor3 = Colors.Accent,
-    Size = UDim2.new(1, -100, 0, 20),
-    Position = UDim2.new(0, 10, 0, 8),
-    TextXAlignment = Enum.TextXAlignment.Left,
-    BackgroundTransparency = 1,
-})
-Create("TextLabel", {
-    Parent = FlyKeyFrame,
-    Text = "Toggle Fly Run On/OFF",
-    Font = Enum.Font.Gotham,
-    TextSize = 12,
-    TextColor3 = Colors.TextDim,
-    Size = UDim2.new(1, -100, 0, 15),
-    Position = UDim2.new(0, 10, 0, 26),
-    TextXAlignment = Enum.TextXAlignment.Left,
-    BackgroundTransparency = 1,
-})
-local FlyKeyBtn = Create("TextButton", {
-    Parent = FlyKeyFrame,
-    Size = UDim2.new(0, 70, 0, 26),
-    Position = UDim2.new(1, -80, 0.5, -13),
-    BackgroundColor3 = Colors.Background,
-    Text = "None",
-    Font = Enum.Font.Gotham,
-    TextSize = 12,
-    TextColor3 = Colors.Text,
-    AutoButtonColor = false
-})
-Create("UICorner", { Parent = FlyKeyBtn, CornerRadius = UDim.new(0, 4) })
-
-Library:CreateToggle(MainTab, "Fly Up", "Move Up", false, function(state) end)
-Library:CreateKeybind(MainTab, "Down Kill Key", "Toggle Down Kill On/OFF", nil, function(key) end)
-Library:CreateToggle(MainTab, "Down Kill", "Under Ground Kill", false, function(state) end)
-
--- Simulate clicking the first tab to load it
-Tabs["Aim"].Button.MouseButton1Click:Fire()
+return Library
