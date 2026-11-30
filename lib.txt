@@ -36,21 +36,21 @@ Library.DefaultTheme = {
 	Font = Enum.Font.GothamMedium,
 	FontBold = Enum.Font.GothamBold,
 
-	CornerRadius = 10,        -- elements
-	WindowRadius = 16,        -- main window
+	CornerRadius = 10,
+	WindowRadius = 16,
 	WindowTransparency = 0.04,
 	GlassGradient = true,
 
 	TweenTime = 0.2,
 	Easing = Enum.EasingStyle.Quint,
 
-	HoverSweep = true,        -- fill sweeps across on hover
+	HoverSweep = true,
 	SweepTime = 0.35,
 	SweepTransparency = 0.86,
 
-	WaveAmplitude = 18,       -- dropdown wave offset (px)
-	WaveFrequency = 1.2,      -- how many "bends" in the wave
-	WaveStagger = 0.035,      -- delay between options
+	WaveAmplitude = 18,
+	WaveFrequency = 1.2,
+	WaveStagger = 0.035,
 	WaveTime = 0.4,
 
 	Particles = true,
@@ -58,10 +58,11 @@ Library.DefaultTheme = {
 	ParticleDistance = 30,
 
 	ScrollBarThickness = 3,
-	TabSize = 40,             -- tab button square size
-	TabExpanded = 104,        -- selected tab length when bar is horizontal
-	TabExpandedVertical = 54, -- selected tab length when bar is vertical
+	TabSize = 40,
+	TabExpanded = 104,
+	TabExpandedVertical = 54,
 	TabBarSize = 56,
+	TabBarPadding = 8,
 }
 
 -- ============================================================ HELPERS
@@ -107,7 +108,10 @@ local function isPointer(i)
 	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
 end
 
--- generic drag helper (works for mouse + touch)
+local function isMove(i)
+	return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
+end
+
 local function makeDrag(window, handle, onStart, onMove, onEnd)
 	local dragging = false
 	window:_conn(handle.InputBegan:Connect(function(i)
@@ -117,10 +121,7 @@ local function makeDrag(window, handle, onStart, onMove, onEnd)
 		end
 	end))
 	window:_conn(UIS.InputChanged:Connect(function(i)
-		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement
-			or i.UserInputType == Enum.UserInputType.Touch) then
-			onMove(v2(i.Position))
-		end
+		if dragging and isMove(i) then onMove(v2(i.Position)) end
 	end))
 	window:_conn(UIS.InputEnded:Connect(function(i)
 		if dragging and isPointer(i) then
@@ -131,11 +132,6 @@ local function makeDrag(window, handle, onStart, onMove, onEnd)
 end
 
 -- ============================================================ WINDOW
---[[ config:
-    Title, Size(UDim2), Theme(table), ToggleKey(Enum.KeyCode), Parent,
-    TabPosition("Left"|"Right"|"Top"|"Bottom"), TabDraggable(bool),
-    Draggable(bool), OnTabMoved(function(side))
-]]
 function Library:CreateWindow(config)
 	config = config or {}
 	local self = setmetatable({}, Window)
@@ -156,12 +152,22 @@ function Library:CreateWindow(config)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = parent,
 	})
 
+	-- soft drop shadow behind the window
+	self.Shadow = new("Frame", {
+		Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = (config.Size or UDim2.fromOffset(560, 430)) + UDim2.fromOffset(20, 20),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6,
+		BorderSizePixel = 0, ZIndex = 0, Parent = self.Gui,
+	})
+	corner(self.Shadow, T.WindowRadius + 6)
+
 	self.Main = new("Frame", {
 		Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = config.Size or UDim2.fromOffset(560, 430),
 		BackgroundColor3 = T.Background, BackgroundTransparency = T.WindowTransparency,
-		BorderSizePixel = 0, Parent = self.Gui,
+		BorderSizePixel = 0, ZIndex = 1, Parent = self.Gui,
 	})
 	corner(self.Main, T.WindowRadius)
 	local mainStroke = stroke(self.Main, T.Stroke, 1, 0.3)
@@ -178,20 +184,21 @@ function Library:CreateWindow(config)
 		})
 	end
 
-	-- header (drag handle + title)
+	-- header
 	self.Header = new("Frame", {
-		Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Parent = self.Main,
+		Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, ZIndex = 2, Parent = self.Main,
 	})
 	self.TitleLabel = new("TextLabel", {
-		Size = UDim2.new(1, 0, 1, -8), BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -40, 1, -8), BackgroundTransparency = 1,
 		Text = config.Title or "GlassUI", Font = T.FontBold, TextSize = 22,
-		TextColor3 = T.Text, Parent = self.Header,
+		TextColor3 = T.Text, TextXAlignment = Enum.TextXAlignment.Left, Parent = self.Header,
 	})
 	self:_bind(self.TitleLabel, "TextColor3", "Text")
 	local underline = new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2),
+		Position = UDim2.fromOffset(20, 0), AnchorPoint = Vector2.new(0, 1),
 		Size = UDim2.fromOffset(110, 2), BackgroundColor3 = T.Accent, BorderSizePixel = 0,
-		Parent = self.Header,
+		ZIndex = 3, Parent = self.Header,
 	})
 	corner(underline, 2)
 	self:_bind(underline, "BackgroundColor3", "Accent")
@@ -203,16 +210,18 @@ function Library:CreateWindow(config)
 			function(p)
 				local target = p - off
 				self.Main.Position = UDim2.fromOffset(target.X, target.Y)
+				self.Shadow.Position = self.Main.Position
 			end)
 	end
 
 	-- body
 	self.Body = new("Frame", {
 		Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 1, -52),
-		BackgroundTransparency = 1, Parent = self.Main,
+		BackgroundTransparency = 1, ZIndex = 2, Parent = self.Main,
 	})
 	self.Content = new("Frame", {
-		Name = "Content", BackgroundTransparency = 1, ClipsDescendants = true, Parent = self.Body,
+		Name = "Content", BackgroundTransparency = 1, ClipsDescendants = true,
+		ZIndex = 2, Parent = self.Body,
 	})
 	self.TabBar = new("Frame", {
 		Name = "TabBar", BackgroundColor3 = T.Element, BackgroundTransparency = 0.25,
@@ -230,14 +239,14 @@ function Library:CreateWindow(config)
 		PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
 		PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = self.TabBar,
 	})
+	-- grip: absolute-positioned, not in the list
 	self.Grip = new("Frame", {
-		LayoutOrder = -1, BackgroundColor3 = T.Stroke, BorderSizePixel = 0,
-		Visible = config.TabDraggable ~= false, Parent = self.TabBar,
+		BackgroundColor3 = T.Stroke, BorderSizePixel = 0,
+		Visible = config.TabDraggable ~= false, ZIndex = 6, Parent = self.TabBar,
 	})
 	corner(self.Grip, 3)
 	self:_bind(self.Grip, "BackgroundColor3", "Stroke")
 
-	-- tab bar dragging -> snaps to nearest side
 	if config.TabDraggable ~= false then
 		local off
 		makeDrag(self, self.TabBar,
@@ -255,7 +264,8 @@ function Library:CreateWindow(config)
 				tween(self.TabBarStroke, { Color = self.Theme.Stroke, Transparency = 0.5 }, 0.2)
 				local c = self.TabBar.AbsolutePosition + self.TabBar.AbsoluteSize * 0.5
 				local rel = c - (self.Body.AbsolutePosition + self.Body.AbsoluteSize * 0.5)
-				local nx, ny = rel.X / self.Body.AbsoluteSize.X, rel.Y / self.Body.AbsoluteSize.Y
+				local nx = rel.X / self.Body.AbsoluteSize.X
+				local ny = rel.Y / self.Body.AbsoluteSize.Y
 				local side
 				if math.abs(nx) > math.abs(ny) then side = nx < 0 and "Left" or "Right"
 				else side = ny < 0 and "Top" or "Bottom" end
@@ -266,7 +276,6 @@ function Library:CreateWindow(config)
 
 	self:SetTabPosition(self.Side, true)
 
-	-- toggle key
 	local key = config.ToggleKey or Enum.KeyCode.RightShift
 	self.ToggleKey = key
 	self:_conn(UIS.InputBegan:Connect(function(i, gp)
@@ -278,7 +287,6 @@ function Library:CreateWindow(config)
 	return self
 end
 
--- connection / theme registry
 function Window:_conn(c) table.insert(self._conns, c) return c end
 
 function Window:_bind(obj, prop, key)
@@ -300,7 +308,6 @@ function Window:Destroy()
 	self.Gui:Destroy()
 end
 
--- particles
 function Window:Burst(absPos, count)
 	local T = self.Theme
 	if not T.Particles then return end
@@ -324,27 +331,46 @@ end
 
 -- ============================================================ DOCKING
 function Window:SetTabPosition(side, instant)
-	local pad, bar = 8, self.Theme.TabBarSize
+	local pad = self.Theme.TabBarPadding
+	local bar = self.Theme.TabBarSize
 	self.Side = side
 	self.Horizontal = (side == "Top" or side == "Bottom")
 
 	local barPos, barSize, cPos, cSize
 	if side == "Left" then
-		barPos, barSize = UDim2.new(0, pad, 0, pad), UDim2.new(0, bar, 1, -2 * pad)
-		cPos, cSize = UDim2.new(0, bar + 2 * pad, 0, pad), UDim2.new(1, -(bar + 3 * pad), 1, -2 * pad)
+		barPos  = UDim2.fromOffset(pad, pad)
+		barSize = UDim2.new(0, bar, 1, -2 * pad)
+		cPos    = UDim2.fromOffset(bar + 2 * pad, pad)
+		cSize   = UDim2.new(1, -(bar + 3 * pad), 1, -2 * pad)
 	elseif side == "Right" then
-		barPos, barSize = UDim2.new(1, -(bar + pad), 0, pad), UDim2.new(0, bar, 1, -2 * pad)
-		cPos, cSize = UDim2.new(0, pad, 0, pad), UDim2.new(1, -(bar + 3 * pad), 1, -2 * pad)
+		barPos  = UDim2.new(1, -(bar + pad), 0, pad)
+		barSize = UDim2.new(0, bar, 1, -2 * pad)
+		cPos    = UDim2.fromOffset(pad, pad)
+		cSize   = UDim2.new(1, -(bar + 3 * pad), 1, -2 * pad)
 	elseif side == "Top" then
-		barPos, barSize = UDim2.new(0, pad, 0, pad), UDim2.new(1, -2 * pad, 0, bar)
-		cPos, cSize = UDim2.new(0, pad, 0, bar + 2 * pad), UDim2.new(1, -2 * pad, 1, -(bar + 3 * pad))
+		barPos  = UDim2.fromOffset(pad, pad)
+		barSize = UDim2.new(1, -2 * pad, 0, bar)
+		cPos    = UDim2.fromOffset(pad, bar + 2 * pad)
+		cSize   = UDim2.new(1, -2 * pad, 1, -(bar + 3 * pad))
 	else -- Bottom
-		barPos, barSize = UDim2.new(0, pad, 1, -(bar + pad)), UDim2.new(1, -2 * pad, 0, bar)
-		cPos, cSize = UDim2.new(0, pad, 0, pad), UDim2.new(1, -2 * pad, 1, -(bar + 3 * pad))
+		barPos  = UDim2.new(0, pad, 1, -(bar + pad))
+		barSize = UDim2.new(1, -2 * pad, 0, bar)
+		cPos    = UDim2.fromOffset(pad, pad)
+		cSize   = UDim2.new(1, -2 * pad, 1, -(bar + 3 * pad))
 	end
 
 	self.TabList.FillDirection = self.Horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
-	self.Grip.Size = self.Horizontal and UDim2.fromOffset(4, 22) or UDim2.fromOffset(22, 4)
+
+	-- grip absolute position (not in the list)
+	if self.Horizontal then
+		self.Grip.Size = UDim2.fromOffset(4, 22)
+		self.Grip.AnchorPoint = Vector2.new(0, 1)
+		self.Grip.Position = UDim2.new(0.5, -2, 0, 6)
+	else
+		self.Grip.Size = UDim2.fromOffset(22, 4)
+		self.Grip.AnchorPoint = Vector2.new(0, 0)
+		self.Grip.Position = UDim2.new(0.5, -11, 0, 4)
+	end
 
 	if instant then
 		self.TabBar.Position, self.TabBar.Size = barPos, barSize
@@ -365,18 +391,42 @@ function Window:_styleTab(tab, instant)
 	local base = T.TabSize
 	local long = sel and (H and T.TabExpanded or T.TabExpandedVertical) or base
 	local size = H and UDim2.fromOffset(long, base) or UDim2.fromOffset(base, long)
-	local radius = sel and 12 or 4 -- selected = rounded rectangle, idle = near square
-	local iconPos = (sel and H) and UDim2.new(0, 20, 0.5, 0) or UDim2.fromScale(0.5, 0.5)
-	local dur = instant and 0 or T.TweenTime + 0.1
+	local radius = sel and 12 or 4
+	local dur = instant and 0 or (T.TweenTime + 0.1)
 
-	tween(tab.Button, { Size = size, BackgroundColor3 = sel and T.Accent or T.Element,
-		BackgroundTransparency = sel and 0.78 or 0.2 }, dur, Enum.EasingStyle.Back)
+	-- icon position: proportional, not absolute
+	local iconPos
+	if sel and H then
+		iconPos = UDim2.new(0, 0, 0.5, 0)
+		tab.Icon.AnchorPoint = Vector2.new(0, 0.5)
+		tab.Icon.Position = UDim2.new(0, 12, 0.5, 0)
+	else
+		tab.Icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		tab.Icon.Position = UDim2.fromScale(0.5, 0.5)
+	end
+
+	tween(tab.Button, {
+		Size = size,
+		BackgroundColor3 = sel and T.Accent or T.Element,
+		BackgroundTransparency = sel and 0.78 or 0.2,
+	}, dur, Enum.EasingStyle.Back)
 	tween(tab.Corner, { CornerRadius = UDim.new(0, radius) }, dur)
 	tween(tab.Stroke, { Color = sel and T.Accent or T.Stroke, Transparency = sel and 0.2 or 0.6 }, dur)
-	tween(tab.Icon, { Position = iconPos, TextColor3 = sel and T.Accent or T.TextDim,
-		ImageColor3 = sel and T.Accent or T.TextDim }, dur)
-	tween(tab.NameLabel, { TextTransparency = (sel and H) and 0 or 1,
-		TextColor3 = T.Accent }, dur)
+
+	-- icon: handle ImageLabel vs TextLabel separately
+	local iconColor = sel and T.Accent or T.TextDim
+	if tab.Icon.ClassName == "ImageLabel" then
+		tween(tab.Icon, { ImageColor3 = iconColor }, dur)
+	else
+		tween(tab.Icon, { TextColor3 = iconColor }, dur)
+	end
+
+	-- label: only visible for horizontal + selected
+	local labelVisible = sel and H
+	tween(tab.NameLabel, {
+		TextTransparency = labelVisible and 0 or 1,
+		TextColor3 = T.Accent,
+	}, dur)
 end
 
 function Window:AddTab(name, icon)
@@ -398,28 +448,30 @@ function Window:AddTab(name, icon)
 	})
 	self:_bind(tab.Sweep, "BackgroundColor3", "Accent")
 
-	-- icon: "rbxassetid://..." image or a short text/emoji
 	local isImage = type(icon) == "string" and icon:find("rbxasset")
 	tab.Icon = new(isImage and "ImageLabel" or "TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, ZIndex = 3,
 		Parent = tab.Button,
 	})
-	if isImage then tab.Icon.Image = icon; tab.Icon.ImageColor3 = T.TextDim
+	if isImage then
+		tab.Icon.Image = icon
+		tab.Icon.ImageColor3 = T.TextDim
 	else
 		tab.Icon.Text = icon or name:sub(1, 1):upper()
 		tab.Icon.Font = T.FontBold
 		tab.Icon.TextSize = 16
 		tab.Icon.TextColor3 = T.TextDim
+		tab.Icon.TextScaled = false
 	end
 	tab.NameLabel = new("TextLabel", {
-		Position = UDim2.new(0, 38, 0, 0), Size = UDim2.new(1, -42, 1, 0),
+		Position = UDim2.new(0, 38, 0, 0), Size = UDim2.new(1, -44, 1, 0),
 		BackgroundTransparency = 1, Text = name, Font = T.FontBold, TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = T.Accent,
-		TextTransparency = 1, ZIndex = 3, Parent = tab.Button,
+		TextTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 3, Parent = tab.Button,
 	})
 
-	-- page
 	tab.Page = new("ScrollingFrame", {
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
 		ScrollBarThickness = T.ScrollBarThickness, ScrollBarImageColor3 = T.Accent,
@@ -437,14 +489,15 @@ function Window:AddTab(name, icon)
 		TextXAlignment = Enum.TextXAlignment.Left, Parent = tab.Page,
 	})
 
-	-- hover sweep + click
 	tab.Button.MouseEnter:Connect(function()
 		if self.Theme.HoverSweep then
 			tween(tab.Sweep, { Size = UDim2.fromScale(1, 1) }, self.Theme.SweepTime)
 		end
 	end)
 	tab.Button.MouseLeave:Connect(function()
-		if self.Active ~= tab then tween(tab.Sweep, { Size = UDim2.fromScale(0, 1) }, self.Theme.SweepTime) end
+		if self.Active ~= tab then
+			tween(tab.Sweep, { Size = UDim2.fromScale(0, 1) }, self.Theme.SweepTime)
+		end
 	end)
 	tab.Button.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
 
@@ -475,13 +528,12 @@ end
 -- ============================================================ ELEMENT BASE
 function Tab:_next() self._order += 1 return self._order end
 
--- creates the standard row: title, description, hover sweep, hit button
 function Tab:_row(name, desc, height)
 	local T = self.Window.Theme
 	local h = height or (desc and 52 or 40)
 	local row = new("Frame", {
 		LayoutOrder = self:_next(), Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = T.Element,
-		BorderSizePixel = 0, ClipsDescendants = true, Parent = self.Page,
+		BorderSizePixel = 0, ClipsDescendants = false, ZIndex = 2, Parent = self.Page,
 	})
 	corner(row, T.CornerRadius)
 	local st = stroke(row, T.Stroke, 1, 0.55)
@@ -495,16 +547,18 @@ function Tab:_row(name, desc, height)
 
 	local title = new("TextLabel", {
 		Position = desc and UDim2.fromOffset(12, 8) or UDim2.new(0, 12, 0, 0),
-		Size = desc and UDim2.new(1, -150, 0, 16) or UDim2.new(1, -150, 0, 40),
+		Size = desc and UDim2.new(1, -160, 0, 16) or UDim2.new(1, -160, 0, 40),
 		BackgroundTransparency = 1, Text = name, Font = T.FontBold, TextSize = 14,
-		TextColor3 = T.Text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = row,
+		TextColor3 = T.Text, TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3, Parent = row,
 	})
 	self.Window:_bind(title, "TextColor3", "Text")
 	if desc then
 		local d = new("TextLabel", {
-			Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -150, 0, 16),
+			Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -160, 0, 16),
 			BackgroundTransparency = 1, Text = desc, Font = T.Font, TextSize = 12,
-			TextColor3 = T.TextDim, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = row,
+			TextColor3 = T.TextDim, TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3, Parent = row,
 		})
 		self.Window:_bind(d, "TextColor3", "TextDim")
 	end
@@ -548,36 +602,40 @@ function Tab:AddLabel(text)
 	return { Set = function(_, t) l.Text = t end, Instance = l }
 end
 
--- Button: { Name, Description, Callback }
 function Tab:AddButton(o)
 	local W = self.Window
 	local row, hit = self:_row(o.Name, o.Description)
 	local arrow = new("TextLabel", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, Text = "›", Font = W.Theme.FontBold,
-		TextSize = 22, TextColor3 = W.Theme.TextDim, ZIndex = 3, Parent = row,
+		Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, Text = "›",
+		Font = W.Theme.FontBold, TextSize = 22, TextColor3 = W.Theme.TextDim,
+		ZIndex = 3, Parent = row,
 	})
-	hit.MouseEnter:Connect(function() tween(arrow, { Position = UDim2.new(1, -8, 0.5, 0), TextColor3 = W.Theme.Accent }, 0.2) end)
-	hit.MouseLeave:Connect(function() tween(arrow, { Position = UDim2.new(1, -14, 0.5, 0), TextColor3 = W.Theme.TextDim }, 0.2) end)
+	row.MouseEnter:Connect(function()
+		tween(arrow, { Position = UDim2.new(1, -8, 0.5, 0), TextColor3 = W.Theme.Accent }, 0.2)
+	end)
+	row.MouseLeave:Connect(function()
+		tween(arrow, { Position = UDim2.new(1, -14, 0.5, 0), TextColor3 = W.Theme.TextDim }, 0.2)
+	end)
 	hit.MouseButton1Click:Connect(function()
-		-- ripple from cursor
 		local m = UIS:GetMouseLocation()
-		local rel = m - row.AbsolutePosition - Vector2.new(0, 36)
+		local rel = m - row.AbsolutePosition
 		local rip = new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(rel.X, rel.Y),
 			Size = UDim2.fromOffset(0, 0), BackgroundColor3 = W.Theme.Accent,
 			BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2, Parent = row,
 		})
 		corner(rip, 999)
-		local tw = tween(rip, { Size = UDim2.fromOffset(row.AbsoluteSize.X * 1.6, row.AbsoluteSize.X * 1.6),
-			BackgroundTransparency = 1 }, 0.5)
+		local tw = tween(rip, {
+			Size = UDim2.fromOffset(row.AbsoluteSize.X * 1.6, row.AbsoluteSize.X * 1.6),
+			BackgroundTransparency = 1,
+		}, 0.5)
 		tw.Completed:Connect(function() rip:Destroy() end)
 		if o.Callback then task.spawn(o.Callback) end
 	end)
 	return { Instance = row }
 end
 
--- Toggle: { Name, Description, Default, Callback }
 function Tab:AddToggle(o)
 	local W = self.Window
 	local T = W.Theme
@@ -589,15 +647,17 @@ function Tab:AddToggle(o)
 	corner(box, 6)
 	local bst = stroke(box, T.Stroke, 1.5, 0)
 	local check = new("TextLabel", {
-		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "✓", Font = T.FontBold,
-		TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextTransparency = 1, ZIndex = 4, Parent = box,
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "✓",
+		Font = T.FontBold, TextSize = 15, TextColor3 = Color3.new(1, 1, 1),
+		TextTransparency = 1, ZIndex = 4, Parent = box,
 	})
 	local state = false
 	local obj = {}
 	function obj:Set(v, silent)
 		state = v and true or false
-		tween(box, { BackgroundColor3 = state and W.Theme.Accent or W.Theme.Background,
-			Size = state and UDim2.fromOffset(22, 22) or UDim2.fromOffset(22, 22) }, 0.2)
+		tween(box, {
+			BackgroundColor3 = state and W.Theme.Accent or W.Theme.Background,
+		}, 0.2)
 		tween(bst, { Color = state and W.Theme.Accent or W.Theme.Stroke }, 0.2)
 		tween(check, { TextTransparency = state and 0 or 1 }, 0.2)
 		if state and not silent then
@@ -614,7 +674,6 @@ function Tab:AddToggle(o)
 	return obj
 end
 
--- Slider: { Name, Description, Min, Max, Default, Increment, Suffix, Callback }
 function Tab:AddSlider(o)
 	local W = self.Window
 	local T = W.Theme
@@ -632,7 +691,8 @@ function Tab:AddSlider(o)
 
 	local track = new("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 1, -16),
-		Size = UDim2.new(1, -28, 0, 4), BackgroundColor3 = T.Stroke, BorderSizePixel = 0, ZIndex = 3, Parent = row,
+		Size = UDim2.new(1, -28, 0, 4), BackgroundColor3 = T.Stroke, BorderSizePixel = 0,
+		ZIndex = 3, Parent = row,
 	})
 	corner(track, 4)
 	local fill = new("Frame", {
@@ -668,11 +728,11 @@ function Tab:AddSlider(o)
 	end
 	function obj:Get() return value end
 
-	-- hover animation (thumb grows, track thickens)
 	local dragging = false
 	local function hover(on)
 		local big = on or dragging
-		tween(thumb, { Size = big and UDim2.fromOffset(16, 16) or UDim2.fromOffset(10, 10) }, 0.25, Enum.EasingStyle.Back)
+		tween(thumb, { Size = big and UDim2.fromOffset(16, 16) or UDim2.fromOffset(10, 10) },
+			0.25, Enum.EasingStyle.Back)
 		tween(track, { Size = UDim2.new(1, -28, 0, big and 6 or 4) }, 0.2)
 	end
 	input.MouseEnter:Connect(function() hover(true) end)
@@ -684,7 +744,7 @@ function Tab:AddSlider(o)
 		obj:Set(min + a * (max - min))
 		if os.clock() - last > 0.05 then
 			last = os.clock()
-			W:Burst(thumb.AbsolutePosition + thumb.AbsoluteSize * 0.5, 2) -- drag particles
+			W:Burst(thumb.AbsolutePosition + thumb.AbsoluteSize * 0.5, 2)
 		end
 	end
 	makeDrag(W, input,
@@ -697,7 +757,6 @@ function Tab:AddSlider(o)
 	return obj
 end
 
--- Dropdown: { Name, Description, Options, Default, Multi, MaxVisible, Callback }
 function Tab:AddDropdown(o)
 	local W = self.Window
 	local T = W.Theme
@@ -705,6 +764,8 @@ function Tab:AddDropdown(o)
 	local multi = o.Multi
 	local headerH = o.Description and 52 or 40
 	local row, hit = self:_row(o.Name, o.Description, headerH)
+	row.ZIndex = 5 -- above following rows when open
+	row.ClipsDescendants = false
 
 	local valueLabel = new("TextLabel", {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -36, 0, 0),
@@ -724,7 +785,7 @@ function Tab:AddDropdown(o)
 		Position = UDim2.fromOffset(8, headerH + 2), Size = UDim2.new(1, -16, 0, listH),
 		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = T.ScrollBarThickness,
 		ScrollBarImageColor3 = T.Accent, CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false, ZIndex = 3, Parent = row,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false, ZIndex = 4, Parent = row,
 	})
 	W:_bind(list, "ScrollBarImageColor3", "Accent")
 	new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
@@ -763,7 +824,9 @@ function Tab:AddDropdown(o)
 				local t = {}
 				for _, opt in ipairs(options) do if selected[opt] then table.insert(t, opt) end end
 				task.spawn(o.Callback, t)
-			else task.spawn(o.Callback, current) end
+			else
+				task.spawn(o.Callback, current)
+			end
 		end
 	end
 	function obj:Get()
@@ -782,16 +845,19 @@ function Tab:AddDropdown(o)
 			list.Visible = true
 			tween(row, { Size = UDim2.new(1, 0, 0, headerH + listH + 10) }, 0.3, Enum.EasingStyle.Back)
 			tween(arrow, { Rotation = 180, TextColor3 = W.Theme.Accent }, 0.25)
-			-- WAVE: staggered sine-offset slide-in
 			for i, opt in ipairs(options) do
 				local b = buttons[opt]
-				b.Btn.Position = UDim2.fromOffset(math.sin(i * W.Theme.WaveFrequency) * W.Theme.WaveAmplitude, 0)
+				b.Btn.Position = UDim2.fromOffset(
+					math.sin(i * W.Theme.WaveFrequency) * W.Theme.WaveAmplitude, 0)
 				b.Btn.BackgroundTransparency = 1
 				b.Btn.TextTransparency = 1
 				task.delay((i - 1) * W.Theme.WaveStagger, function()
 					if not open then return end
-					tween(b.Btn, { Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 0.1,
-						TextTransparency = 0 }, W.Theme.WaveTime, Enum.EasingStyle.Back)
+					tween(b.Btn, {
+						Position = UDim2.fromOffset(0, 0),
+						BackgroundTransparency = 0.1,
+						TextTransparency = 0,
+					}, W.Theme.WaveTime, Enum.EasingStyle.Back)
 				end)
 			end
 		else
@@ -803,7 +869,8 @@ function Tab:AddDropdown(o)
 
 	for i, opt in ipairs(options) do
 		local holder = new("Frame", {
-			LayoutOrder = i, Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 3, Parent = list,
+			LayoutOrder = i, Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1,
+			ZIndex = 4, Parent = list,
 		})
 		local btn = new("TextButton", {
 			Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.ElementHover, BackgroundTransparency = 0.1,
@@ -813,8 +880,9 @@ function Tab:AddDropdown(o)
 		new("UIPadding", { PaddingLeft = UDim.new(0, 24), Parent = btn })
 		corner(btn, 7)
 		local dot = new("Frame", {
-			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -14, 0.5, 0), Size = UDim2.fromOffset(6, 6),
-			BackgroundColor3 = T.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5, Parent = btn,
+			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(6, 6), BackgroundColor3 = T.Accent,
+			BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5, Parent = btn,
 		})
 		corner(dot, 999)
 		W:_bind(dot, "BackgroundColor3", "Accent")
@@ -841,11 +909,9 @@ function Tab:AddDropdown(o)
 
 	if multi then obj:Set(o.Default or {}, true) else obj:Set(o.Default or options[1], true) end
 	obj.Instance = row
-	obj.SetOptions = nil
 	return obj
 end
 
--- Keybind: { Name, Description, Default(Enum.KeyCode), Callback(key), OnPress() }
 function Tab:AddKeybind(o)
 	local W = self.Window
 	local T = W.Theme
@@ -903,16 +969,16 @@ function Tab:AddKeybind(o)
 	return obj
 end
 
--- Textbox: { Name, Description, Default, Placeholder, Callback(text, enterPressed) }
 function Tab:AddTextbox(o)
 	local W = self.Window
 	local T = W.Theme
 	local row = self:_row(o.Name, o.Description)
 	local box = new("TextBox", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(120, 26), BackgroundColor3 = T.Background, Font = T.Font, TextSize = 13,
-		TextColor3 = T.Text, PlaceholderText = o.Placeholder or "...", PlaceholderColor3 = T.TextDim,
-		Text = o.Default or "", ClearTextOnFocus = false, ZIndex = 4, Parent = row,
+		Size = UDim2.fromOffset(120, 26), BackgroundColor3 = T.Background, Font = T.Font,
+		TextSize = 13, TextColor3 = T.Text, PlaceholderText = o.Placeholder or "...",
+		PlaceholderColor3 = T.TextDim, Text = o.Default or "", ClearTextOnFocus = false,
+		ZIndex = 4, Parent = row,
 	})
 	corner(box, 7)
 	local bst = stroke(box, T.Stroke, 1, 0)
